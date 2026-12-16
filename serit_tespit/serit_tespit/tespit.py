@@ -20,7 +20,9 @@ class LaneDetector(Node):
     def image_callback(self, msg):
         try:
             cv_image = self.bridge.imgmsg_to_cv2(msg, "bgr8")
-        except: return
+        except Exception as e:
+            self.get_logger().error(f"Görüntü dönüşüm hatası: {e}")
+            return
 
         h, w, _ = cv_image.shape
         
@@ -36,6 +38,7 @@ class LaneDetector(Node):
         contours, _ = cv2.findContours(mask, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
         
         err_msg = Float32()
+        lane_visible = False
         center_x = w / 2
         
         if len(contours) > 0:
@@ -50,6 +53,7 @@ class LaneDetector(Node):
                     # --- NORMALIZE HATA (-1 ile 1 arası) ---
                     # Tam Merkez: 0.0, Tam Sol: 1.0, Tam Sağ: -1.0
                     err_msg.data = float((center_x - cx) / (w / 2))
+                    lane_visible = True
                     
                     # Görselleştirme
                     debug_img = roi.copy()
@@ -60,12 +64,11 @@ class LaneDetector(Node):
                     small_view = cv2.resize(debug_img, (0,0), fx=0.5, fy=0.5)
                     cv2.imshow("Lane (Mini)", small_view)
                     cv2.waitKey(1)
-            else:
-                err_msg.data = 0.0
-        else:
-            err_msg.data = 0.0
 
-        self.publisher_.publish(err_msg)
+        # Şerit yokken 0.0 yayınlamak "tam ortadayım" demek olur. Yayın yapma;
+        # kontrolcü zaman aşımına uğrayıp robotu durdurur.
+        if lane_visible:
+            self.publisher_.publish(err_msg)
 
 def main(args=None):
     rclpy.init(args=args)

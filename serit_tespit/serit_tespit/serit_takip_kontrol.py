@@ -14,24 +14,35 @@ class LaneFollowController(Node):
         
         self.lane_error = 0.0
         self.stop_active = False
+        self.last_lane_time = None  # Son şerit ölçümünün zamanı
 
         self.speed = 0.12        # İlerleme hızı (m/s)
         self.Kp = 1.8            # Dönüş katsayısı 
         self.dead_zone = 0.05    # %5'lik hatayı görmezden gel (Titremeyi kesme)
 
+        # Şerit bu süre boyunca görülmezse dur (saniye)
+        self.lane_timeout = self.declare_parameter('lane_timeout', 0.5).value
+
         self.timer = self.create_timer(0.05, self.control_loop) # 20Hz
 
     def error_callback(self, msg):
         self.lane_error = msg.data
+        self.last_lane_time = self.get_clock().now()
 
     def stop_callback(self, msg):
         self.stop_active = msg.data
 
+    def lane_is_fresh(self):
+        if self.last_lane_time is None:
+            return False
+        age = (self.get_clock().now() - self.last_lane_time).nanoseconds / 1e9
+        return age <= self.lane_timeout
+
     def control_loop(self):
         twist = Twist()
 
-        if self.stop_active:
-            # Dur işareti: Kesin duruş
+        if self.stop_active or not self.lane_is_fresh():
+            # Dur işareti veya şerit/kamera kaybı: Kesin duruş
             twist.linear.x = 0.0
             twist.angular.z = 0.0
         else:

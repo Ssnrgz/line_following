@@ -6,7 +6,7 @@ package_name = 'serit_tespit'
 
 setup(
     name=package_name,
-    version='0.0.0',
+    version='0.1.0',
     packages=find_packages(exclude=['test']),
     
     data_files=[
@@ -21,10 +21,10 @@ setup(
     
     install_requires=['setuptools'],
     zip_safe=True,
-    maintainer='jenje',
-    maintainer_email='jenje@todo.todo',
-    description='TODO: Package description',
-    license='TODO: License declaration',
+    maintainer='Şevval Eymen Nergiz',
+    maintainer_email='svvlnrgz@gmail.com',
+    description='Lane following and stop-sign detection for TurtleBot3 in Gazebo (OpenCV, ROS 2 Humble)',
+    license='All rights reserved',
     extras_require={
         'test': [
             'pytest',

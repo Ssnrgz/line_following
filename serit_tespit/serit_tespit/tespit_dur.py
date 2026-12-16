@@ -22,7 +22,9 @@ class StopSignDetector(Node):
     def image_callback(self, msg):
         try:
             cv_image = self.bridge.imgmsg_to_cv2(msg, "bgr8")
-        except: return
+        except Exception as e:
+            self.get_logger().error(f"Görüntü dönüşüm hatası: {e}")
+            return
 
         # HSV Renk Uzayı
         hsv = cv2.cvtColor(cv_image, cv2.COLOR_BGR2HSV)
