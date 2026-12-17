@@ -1,0 +1,24 @@
+# Default tuning for TurtleBot3 Waffle in the bundled Gazebo world.
+lane_node:
+  ros__parameters:
+    roi_top: 0.65
+    roi_bottom: 0.90
+    white_threshold: 170
+    min_area: 300.0
+    show_window: false
+
+stop_sign_node:
+  ros__parameters:
+    min_area: 2500.0
+    min_aspect: 0.75
+    max_aspect: 1.25
+    show_window: false
+
+lane_follow_controller:
+  ros__parameters:
+    speed: 0.12
+    kp: 1.8
+    dead_zone: 0.05
+    max_angular: 1.0
+    input_timeout: 0.5
+    rate_hz: 20.0
