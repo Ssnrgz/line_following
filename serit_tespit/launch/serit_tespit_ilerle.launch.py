@@ -15,6 +15,7 @@
 # limitations under the License.
 #
 # Authors: Joep Tool
+# Modified: start the serit_tespit nodes together with the simulation.
 
 import os
 
@@ -69,6 +70,15 @@ def generate_launch_description():
         }.items()
     )
 
+    # The project's own nodes (lane, stop sign, controller) on simulation time.
+    follow_cmd = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            os.path.join(get_package_share_directory('serit_tespit'), 'launch',
+                         'serit_takip.launch.py')
+        ),
+        launch_arguments={'use_sim_time': 'true'}.items()
+    )
+
     ld = LaunchDescription()
 
     # Add the commands to the launch description
@@ -76,5 +86,6 @@ def generate_launch_description():
     ld.add_action(gzclient_cmd)
     ld.add_action(robot_state_publisher_cmd)
     ld.add_action(spawn_turtlebot_cmd)
+    ld.add_action(follow_cmd)
 
     return ld
