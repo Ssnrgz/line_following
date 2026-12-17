@@ -1,78 +1,71 @@
-#!/usr/bin/env python3
+"""lane_node: publishes the normalised lane error (NaN when no line is visible)."""
+
+import math
+
+import cv2
+from cv_bridge import CvBridge, CvBridgeError
 import rclpy
 from rclpy.node import Node
-from sensor_msgs.msg import Image
-from std_msgs.msg import Float32
-from cv_bridge import CvBridge
-import cv2
-import numpy as np
 from rclpy.qos import qos_profile_sensor_data
+from sensor_msgs.msg import Image
+from serit_tespit.ros_params import declare_dataclass
+from serit_tespit.vision import find_lane, LaneParams
+from std_msgs.msg import Float32
+
 
 class LaneDetector(Node):
+    """Camera image -> /vision/lane_error (Float32, +left / -right, NaN = lost)."""
+
     def __init__(self):
         super().__init__('lane_node')
-        self.subscription = self.create_subscription(
-            Image, '/camera/image_raw', self.image_callback, qos_profile_sensor_data)
-        self.publisher_ = self.create_publisher(Float32, '/vision/lane_error', 10)
+        self.params = declare_dataclass(self, LaneParams)
+        self.show_window = self.declare_parameter('show_window', False).value
         self.bridge = CvBridge()
-        self.get_logger().info('Hassas Lane Node Başlatıldı.')
+        self.error_pub = self.create_publisher(Float32, '/vision/lane_error', 10)
+        self.debug_pub = self.create_publisher(Image, '~/debug_image', 1)
+        self.create_subscription(
+            Image, '/camera/image_raw', self.on_image, qos_profile_sensor_data)
+        self.get_logger().info('lane_node ready')
 
-    def image_callback(self, msg):
+    def on_image(self, msg: Image) -> None:
         try:
-            cv_image = self.bridge.imgmsg_to_cv2(msg, "bgr8")
-        except: return
+            bgr = self.bridge.imgmsg_to_cv2(msg, 'bgr8')
+        except CvBridgeError as err:
+            self.get_logger().warn(f'cannot convert image: {err}', throttle_duration_sec=5.0)
+            return
 
-        h, w, _ = cv_image.shape
-        
-        #ROI
-        start_h = int(h * 0.65)
-        end_h = int(h * 0.90)
-        roi = cv_image[start_h:end_h, 0:w]
-        
-        gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
-        # Beyaz şerit hassasiyeti (Eşik 160-255)
-        _, mask = cv2.threshold(gray, 170, 255, cv2.THRESH_BINARY)
-        
-        contours, _ = cv2.findContours(mask, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
-        
-        err_msg = Float32()
-        center_x = w / 2
-        
-        if len(contours) > 0:
-            c = max(contours, key=cv2.contourArea)
-            # Küçük gürültüleri yok say (Hassasiyet)
-            if cv2.contourArea(c) > 300:
-                M = cv2.moments(c)
-                if M['m00'] > 0:
-                    cx = int(M['m10'] / M['m00'])
-                    cy = int(M['m01'] / M['m00'])
-                    
-                    # --- NORMALIZE HATA (-1 ile 1 arası) ---
-                    # Tam Merkez: 0.0, Tam Sol: 1.0, Tam Sağ: -1.0
-                    err_msg.data = float((center_x - cx) / (w / 2))
-                    
-                    # Görselleştirme
-                    debug_img = roi.copy()
-                    cv2.drawContours(debug_img, [c], -1, (0, 255, 0), 2)
-                    cv2.circle(debug_img, (cx, cy), 4, (0, 0, 255), -1)
-                    
-                    # --- PENCERE KÜÇÜLTME ---
-                    small_view = cv2.resize(debug_img, (0,0), fx=0.5, fy=0.5)
-                    cv2.imshow("Lane (Mini)", small_view)
-                    cv2.waitKey(1)
-            else:
-                err_msg.data = 0.0
-        else:
-            err_msg.data = 0.0
+        lane = find_lane(bgr, self.params)
+        self.error_pub.publish(Float32(data=lane.error if lane else math.nan))
+        if lane is None:
+            self.get_logger().warn('line lost', throttle_duration_sec=2.0)
 
-        self.publisher_.publish(err_msg)
+        # Debug drawing only when someone is looking: it costs a copy per frame.
+        if self.show_window or self.debug_pub.get_subscription_count() > 0:
+            debug = bgr.copy()
+            if lane:
+                cv2.drawContours(debug, [lane.contour], -1, (0, 255, 0), 2)
+                cv2.circle(debug, lane.centroid, 4, (0, 0, 255), -1)
+            if self.debug_pub.get_subscription_count() > 0:
+                out = self.bridge.cv2_to_imgmsg(debug, 'bgr8')
+                out.header = msg.header
+                self.debug_pub.publish(out)
+            if self.show_window:
+                cv2.imshow('lane', cv2.resize(debug, (0, 0), fx=0.5, fy=0.5))
+                cv2.waitKey(1)
+
 
 def main(args=None):
     rclpy.init(args=args)
     node = LaneDetector()
-    rclpy.spin(node)
-    node.destroy_node()
-    rclpy.shutdown()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        if rclpy.ok():
+            rclpy.shutdown()
+
 
 if __name__ == '__main__':
     main()
