@@ -2,10 +2,22 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>serit_tespit</name>
-  <version>0.0.0</version>
-  <description>TODO: Package description</description>
-  <maintainer email="jenje@todo.todo">jenje</maintainer>
-  <license>TODO: License declaration</license>
+  <version>1.0.0</version>
+  <description>Camera-based lane following with stop-sign detection for TurtleBot3 (ROS 2).</description>
+  <maintainer email="svvlnrgz@gmail.com">Ssnrgz</maintainer>
+  <license>MIT</license>
+
+  <depend>rclpy</depend>
+  <depend>std_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>cv_bridge</depend>
+  <depend>python3-opencv</depend>
+  <depend>python3-numpy</depend>
+
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ament_index_python</exec_depend>
 
   <test_depend>ament_copyright</test_depend>
   <test_depend>ament_flake8</test_depend>
