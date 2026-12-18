@@ -1,91 +1,54 @@
 #!/usr/bin/env python3
-#
-# Copyright 2019 ROBOTIS CO., LTD.
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-#
-# Authors: Joep Tool
-# Modified: start the serit_tespit nodes together with the simulation.
+"""
+Gazebo + TurtleBot3 + the serit_tespit nodes in one command.
+
+The serit.world world from this package is loaded, the robot (model from
+TURTLEBOT3_MODEL, default burger) is spawned at (x_pose, y_pose) and
+the lane, stop-sign and controller nodes start on simulation time.
+"""
 
 import os
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
-from launch.actions import IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, SetEnvironmentVariable
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import EnvironmentVariable, LaunchConfiguration
+
+PKG = 'serit_tespit'
+
+
+def _include(package, launch_file, **arguments):
+    path = os.path.join(get_package_share_directory(package), 'launch', launch_file)
+    return IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(path), launch_arguments=list(arguments.items()))
 
 
 def generate_launch_description():
-    launch_file_dir = os.path.join(get_package_share_directory('turtlebot3_gazebo'), 'launch')
-    pkg_gazebo_ros = get_package_share_directory('gazebo_ros')
+    world = LaunchConfiguration('world')
+    gui = LaunchConfiguration('gui')
+    x, y = LaunchConfiguration('x_pose'), LaunchConfiguration('y_pose')
 
-    use_sim_time = LaunchConfiguration('use_sim_time', default='true')
-    x_pose = LaunchConfiguration('x_pose', default='0.0')
-    y_pose = LaunchConfiguration('y_pose', default='0.0')
+    return LaunchDescription([
+        DeclareLaunchArgument(
+            'world',
+            default_value=os.path.join(get_package_share_directory(PKG), 'worlds', 'serit.world'),
+            description='Gazebo world file'),
+        DeclareLaunchArgument('gui', default_value='true', description='Open the Gazebo window'),
+        DeclareLaunchArgument('x_pose', default_value='0.0'),
+        DeclareLaunchArgument('y_pose', default_value='0.0'),
+        # TurtleBot3 launch files read the model from the environment.
+        SetEnvironmentVariable(
+            'TURTLEBOT3_MODEL', EnvironmentVariable('TURTLEBOT3_MODEL', default_value='burger')),
 
-    world = os.path.join(
-        get_package_share_directory('serit_tespit'),
-        'worlds',
-        'serit.world'
-    )
+        _include('gazebo_ros', 'gzserver.launch.py', world=world),
+        IncludeLaunchDescription(
+            PythonLaunchDescriptionSource(os.path.join(
+                get_package_share_directory('gazebo_ros'), 'launch', 'gzclient.launch.py')),
+            condition=IfCondition(gui)),
+        _include('turtlebot3_gazebo', 'robot_state_publisher.launch.py', use_sim_time='true'),
+        _include('turtlebot3_gazebo', 'spawn_turtlebot3.launch.py', x_pose=x, y_pose=y),
 
-    gzserver_cmd = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(pkg_gazebo_ros, 'launch', 'gzserver.launch.py')
-        ),
-        launch_arguments={'world': world}.items()
-    )
-
-    gzclient_cmd = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(pkg_gazebo_ros, 'launch', 'gzclient.launch.py')
-        )
-    )
-
-    robot_state_publisher_cmd = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(launch_file_dir, 'robot_state_publisher.launch.py')
-        ),
-        launch_arguments={'use_sim_time': use_sim_time}.items()
-    )
-
-    spawn_turtlebot_cmd = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(launch_file_dir, 'spawn_turtlebot3.launch.py')
-        ),
-        launch_arguments={
-            'x_pose': x_pose,
-            'y_pose': y_pose
-        }.items()
-    )
-
-    # The project's own nodes (lane, stop sign, controller) on simulation time.
-    follow_cmd = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(
-            os.path.join(get_package_share_directory('serit_tespit'), 'launch',
-                         'serit_takip.launch.py')
-        ),
-        launch_arguments={'use_sim_time': 'true'}.items()
-    )
-
-    ld = LaunchDescription()
-
-    # Add the commands to the launch description
-    ld.add_action(gzserver_cmd)
-    ld.add_action(gzclient_cmd)
-    ld.add_action(robot_state_publisher_cmd)
-    ld.add_action(spawn_turtlebot_cmd)
-    ld.add_action(follow_cmd)
-
-    return ld
+        _include(PKG, 'serit_takip.launch.py', use_sim_time='true'),
+    ])
