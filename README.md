@@ -1,7 +1,6 @@
 # line_following — Şerit Takibi ve Dur İşareti (ROS 2)
 
 [![CI](https://github.com/Ssnrgz/line_following/actions/workflows/ci.yml/badge.svg)](https://github.com/Ssnrgz/line_following/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 TurtleBot3 Waffle'ın kamerasıyla beyaz şerit takibi yapan ve kırmızı kare "dur" işaretini görünce duran ROS 2 Humble paketi (`serit_tespit`).
 
