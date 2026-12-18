@@ -5,7 +5,7 @@
   <version>1.0.0</version>
   <description>Camera-based lane following with stop-sign detection for TurtleBot3 (ROS 2).</description>
   <maintainer email="svvlnrgz@gmail.com">Ssnrgz</maintainer>
-  <license>MIT</license>
+  <license>Proprietary</license>
 
   <depend>rclpy</depend>
   <depend>std_msgs</depend>
